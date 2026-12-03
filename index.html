@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Explore and play block_town, a multiplayer 3D town game!">
+    <title>block_town</title>
+    <link rel="stylesheet" href="/style.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="game-ui">
+        <h1>block_town</h1>
+        <div id="money">💰 0 BoBucks</div>
+        <div id="instructions">WASD = Move</div>
+        <div id="online-status">Connecting...</div>
+    </div>
+
+    <div id="loading">Loading block_town...</div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/game.js"></script>
+</body>
+</html>
