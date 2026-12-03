@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 // =====================================
 // BLOCK_TOWN - MAIN GAME
@@ -7,7 +8,7 @@ import * as THREE from "three";
 // Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 120, 430);
+scene.fog = new THREE.Fog(0x9bdcff, 260, 1050);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(
@@ -22,16 +23,19 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 // Lighting
-const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+const sunlight = new THREE.DirectionalLight(0xffffff, 2.4);
 sunlight.position.set(50, 80, 30);
 sunlight.castShadow = true;
 scene.add(sunlight);
 
-const ambient = new THREE.AmbientLight(0xffffff, 1.2);
+const ambient = new THREE.HemisphereLight(0xe6f6ff, 0x83a96b, 1.35);
 scene.add(ambient);
 
 // =====================================
@@ -71,8 +75,10 @@ function canMoveTo(x, z) {
 // =====================================
 
 function makeBlock(x, y, z, sx, sy, sz, color) {
-    const geometry = new THREE.BoxGeometry(sx, sy, sz);
-    const material = new THREE.MeshStandardMaterial({ color });
+    const smallestSide = Math.min(sx, sy, sz);
+    const bevel = Math.max(0.005, Math.min(0.28, smallestSide * 0.18));
+    const geometry = new RoundedBoxGeometry(sx, sy, sz, 3, bevel);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
     const block = new THREE.Mesh(geometry, material);
 
     block.position.set(x, y, z);
@@ -84,23 +90,23 @@ function makeBlock(x, y, z, sx, sy, sz, color) {
 }
 
 // Ground
-makeBlock(0, -0.5, 0, 520, 1, 520, 0x55b84a);
+makeBlock(0, -0.5, 0, 1200, 1, 1200, 0x65c95b);
 
 // =====================================
 // ROADS
 // =====================================
 
-makeBlock(0, 0.02, 0, 18, 0.15, 520, 0x333333);
-makeBlock(0, 0.03, 0, 520, 0.15, 18, 0x333333);
+makeBlock(0, 0.02, 0, 18, 0.15, 1200, 0x343b49);
+makeBlock(0, 0.03, 0, 1200, 0.15, 18, 0x343b49);
 
 // Sidewalks
-makeBlock(-11, 0.1, 0, 4, 0.3, 520, 0xaaaaaa);
-makeBlock(11, 0.1, 0, 4, 0.3, 520, 0xaaaaaa);
-makeBlock(0, 0.1, -11, 520, 0.3, 4, 0xaaaaaa);
-makeBlock(0, 0.1, 11, 520, 0.3, 4, 0xaaaaaa);
+makeBlock(-11, 0.1, 0, 4, 0.3, 1200, 0xc7d2df);
+makeBlock(11, 0.1, 0, 4, 0.3, 1200, 0xc7d2df);
+makeBlock(0, 0.1, -11, 1200, 0.3, 4, 0xc7d2df);
+makeBlock(0, 0.1, 11, 1200, 0.3, 4, 0xc7d2df);
 
 // Road markings
-for (let i = -240; i <= 240; i += 12) {
+for (let i = -580; i <= 580; i += 12) {
     makeBlock(0, 0.12, i, 0.35, 0.03, 5, 0xffffff);
     makeBlock(i, 0.12, 0, 5, 0.03, 0.35, 0xffffff);
 }
@@ -163,13 +169,22 @@ for (let i = -220; i <= 220; i += 20) {
     createTree(80, i);
 }
 
+// Forest belts and little park groves fill the much larger outskirts.
+for (let i = -520; i <= 520; i += 40) {
+    createTree(i, -520); createTree(i, 520);
+    createTree(-520, i); createTree(520, i);
+}
+for (let i = -360; i <= 360; i += 60) {
+    if (Math.abs(i) > 120) { createTree(i, -300); createTree(i, 300); createTree(-300, i); createTree(300, i); }
+}
+
 // =====================================
 // PLAYER CHARACTER
 // =====================================
 
 function makePlayerPart(x, y, z, sx, sy, sz, color) {
-    const geometry = new THREE.BoxGeometry(sx, sy, sz);
-    const material = new THREE.MeshStandardMaterial({ color });
+    const geometry = new RoundedBoxGeometry(sx, sy, sz, 3, Math.min(0.16, Math.min(sx, sy, sz) * 0.18));
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
     const part = new THREE.Mesh(geometry, material);
 
     part.position.set(x, y, z);
@@ -196,7 +211,7 @@ scene.add(player);
 // =====================================
 
 // A wide rectangular circuit around the expanded town.
-const trackEdge = 190;
+const trackEdge = 450;
 const trackWidth = 22;
 const trackColor = 0x24282d;
 makeBlock(0, 0.035, -trackEdge, trackEdge * 2 + trackWidth, 0.18, trackWidth, trackColor);
@@ -232,38 +247,45 @@ makeRaceGate(trackEdge, 0, 0x35d6ff, false);
 makeRaceGate(0, trackEdge, 0x35d6ff, true);
 makeRaceGate(-trackEdge, 0, 0x35d6ff, false);
 
-// Build a stylized stainless-steel electric pickup truck.
+// Futuristic electric pickup: faceted silhouette, rounded edges, neon light bars.
 const cyberTruck = new THREE.Group();
-const truckBodyMat = new THREE.MeshStandardMaterial({ color: 0x9ca6ad, metalness: 0.88, roughness: 0.28 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x171d22, metalness: 0.35, roughness: 0.65 });
-const glassMat = new THREE.MeshStandardMaterial({ color: 0x173b4d, metalness: 0.65, roughness: 0.18 });
-const lightMat = new THREE.MeshStandardMaterial({ color: 0xeafaff, emissive: 0xbbeeff, emissiveIntensity: 1.1 });
-const truckPart = (sx, sy, sz, x, y, z, material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    cyberTruck.add(mesh);
-    return mesh;
+const truckBodyMat = new THREE.MeshStandardMaterial({ color: 0xb8c8d2, metalness: 0.92, roughness: 0.2 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x101722, metalness: 0.55, roughness: 0.35 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x092d49, metalness: 0.55, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
+const neonMat = new THREE.MeshStandardMaterial({ color: 0x6ff6ff, emissive: 0x12cfff, emissiveIntensity: 2.2 });
+const violetMat = new THREE.MeshStandardMaterial({ color: 0x9c78ff, emissive: 0x542cff, emissiveIntensity: 1.1 });
+const truckPart = (sx, sy, sz, x, y, z, material, radius = 0.18) => {
+    const mesh = new THREE.Mesh(new RoundedBoxGeometry(sx, sy, sz, 4, Math.min(radius, Math.min(sx, sy, sz) * 0.22)), material);
+    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; cyberTruck.add(mesh); return mesh;
 };
-truckPart(4.4, 1.25, 8, 0, 1.65, 0, truckBodyMat);
-truckPart(4.05, 1.65, 3.6, 0, 2.85, -0.45, truckBodyMat);
-truckPart(3.85, 1.15, 3.1, 0, 3.05, -0.5, glassMat);
-truckPart(4.15, 0.22, 2.1, 0, 2.45, 2.75, darkMat); // open truck bed
-truckPart(4.35, 0.18, 0.25, 0, 2.2, -4.05, lightMat);
-truckPart(0.25, 0.25, 0.25, -2.1, 1.8, -4.08, lightMat);
-truckPart(0.25, 0.25, 0.25, 2.1, 1.8, -4.08, lightMat);
+// Low, wide armored body and angular-but-soft cabin.
+truckPart(4.8, 1.15, 8.8, 0, 1.55, 0, truckBodyMat, 0.32);
+truckPart(4.35, 1.75, 3.9, 0, 2.78, -0.45, truckBodyMat, 0.28);
+truckPart(4.08, 1.2, 3.45, 0, 3.03, -0.48, glassMat, 0.22);
+truckPart(4.45, 0.2, 2.7, 0, 2.2, 2.85, darkMat, 0.1); // futuristic open bed
+truckPart(4.9, 0.22, 0.22, 0, 2.05, -4.48, neonMat, 0.08);
+truckPart(4.6, 0.16, 0.22, 0, 1.05, 4.45, violetMat, 0.07);
+truckPart(4.55, 0.18, 0.3, 0, 2.45, -4.42, neonMat, 0.08);
+// Front bumper, side armor and glowing side strips.
+truckPart(4.55, 0.42, 0.35, 0, 1.0, -4.48, darkMat, 0.12);
+for (const side of [-1, 1]) {
+    truckPart(0.12, 0.18, 5.7, side * 2.43, 1.7, 0.15, neonMat, 0.05);
+    truckPart(0.16, 0.42, 3.1, side * 2.2, 3.25, -0.5, darkMat, 0.06);
+}
+// Floating-looking wheel arches, turbine wheels and luminous hubs.
 const truckWheels = [];
-for (const x of [-2.15, 2.15]) {
-    for (const z of [-2.55, 2.65]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.55, 12), darkMat);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(x, 0.95, z);
-        wheel.castShadow = true;
-        cyberTruck.add(wheel);
-        truckWheels.push(wheel);
+for (const x of [-2.35, 2.35]) {
+    for (const z of [-2.8, 2.9]) {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.58, 24), darkMat);
+        tire.rotation.z = Math.PI / 2; tire.position.set(x, 0.95, z); tire.castShadow = true; cyberTruck.add(tire); truckWheels.push(tire);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.62, 16), neonMat);
+        hub.rotation.z = Math.PI / 2; hub.position.set(x, 0.95, z); cyberTruck.add(hub);
     }
 }
+// Roof sensor pod and rear light blade.
+truckPart(1.0, 0.18, 0.7, 0, 3.95, -0.6, darkMat, 0.08);
+truckPart(3.8, 0.16, 0.18, 0, 2.55, 4.35, violetMat, 0.06);
+
 cyberTruck.position.set(0, 0, 30);
 scene.add(cyberTruck);
 
@@ -596,8 +618,8 @@ function movePlayer(delta) {
         if (Math.abs(truckSpeed) > 0.5) cyberTruck.rotation.y += steering * 1.65 * delta * Math.sign(truckSpeed);
         const forward = new THREE.Vector3(Math.sin(cyberTruck.rotation.y), 0, Math.cos(cyberTruck.rotation.y));
         cyberTruck.position.addScaledVector(forward, truckSpeed * delta);
-        cyberTruck.position.x = THREE.MathUtils.clamp(cyberTruck.position.x, -245, 245);
-        cyberTruck.position.z = THREE.MathUtils.clamp(cyberTruck.position.z, -245, 245);
+        cyberTruck.position.x = THREE.MathUtils.clamp(cyberTruck.position.x, -570, 570);
+        cyberTruck.position.z = THREE.MathUtils.clamp(cyberTruck.position.z, -570, 570);
         for (const wheel of truckWheels) wheel.rotation.x += truckSpeed * delta / 0.92;
         updateRace();
         return;
@@ -634,8 +656,8 @@ function movePlayer(delta) {
         player.rotation.y = Math.atan2(movement.x, movement.z);
     }
 
-    player.position.x = THREE.MathUtils.clamp(player.position.x, -245, 245);
-    player.position.z = THREE.MathUtils.clamp(player.position.z, -245, 245);
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -570, 570);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -570, 570);
 }
 
 // =====================================
@@ -644,8 +666,8 @@ function movePlayer(delta) {
 
 function updateCamera() {
     const target = drivingTruck ? cyberTruck : player;
-    const followDistance = drivingTruck ? 18 : 14;
-    const followHeight = drivingTruck ? 9 : 8;
+    const followDistance = drivingTruck ? 21 : 16;
+    const followHeight = drivingTruck ? 10 : 9;
     const offset = new THREE.Vector3(0, followHeight, followDistance);
     offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), target.rotation.y);
     const targetPosition = target.position.clone().add(offset);
