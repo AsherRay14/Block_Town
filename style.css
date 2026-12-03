@@ -34,7 +34,8 @@ canvas {
 
 #money,
 #instructions,
-#online-status {
+#online-status,
+#race-status {
     display: table;
     margin-top: 8px;
     padding: 8px 12px;
@@ -64,7 +65,8 @@ canvas {
 
     #money,
     #instructions,
-    #online-status {
+    #online-status,
+    #race-status {
         font-size: 12px;
         padding: 7px 9px;
     }
@@ -132,4 +134,29 @@ canvas {
         width: 56px;
         height: 56px;
     }
+}
+
+
+/* Mobile truck and race buttons */
+#mobile-actions {
+    display: none;
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    z-index: 16;
+    gap: 10px;
+    flex-direction: column;
+}
+#mobile-actions button {
+    border: 2px solid rgba(255,255,255,.8);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: #fff;
+    background: rgba(15,25,35,.72);
+    font-weight: 700;
+    font-size: 13px;
+    touch-action: manipulation;
+}
+@media (pointer: coarse) {
+    #mobile-actions { display: flex; }
 }
