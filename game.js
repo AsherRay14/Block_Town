@@ -7,7 +7,7 @@ import * as THREE from "three";
 // Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 80, 220);
+scene.fog = new THREE.Fog(0x87ceeb, 120, 430);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(
@@ -84,23 +84,23 @@ function makeBlock(x, y, z, sx, sy, sz, color) {
 }
 
 // Ground
-makeBlock(0, -0.5, 0, 220, 1, 220, 0x55b84a);
+makeBlock(0, -0.5, 0, 520, 1, 520, 0x55b84a);
 
 // =====================================
 // ROADS
 // =====================================
 
-makeBlock(0, 0.02, 0, 18, 0.15, 220, 0x333333);
-makeBlock(0, 0.03, 0, 220, 0.15, 18, 0x333333);
+makeBlock(0, 0.02, 0, 18, 0.15, 520, 0x333333);
+makeBlock(0, 0.03, 0, 520, 0.15, 18, 0x333333);
 
 // Sidewalks
-makeBlock(-11, 0.1, 0, 4, 0.3, 220, 0xaaaaaa);
-makeBlock(11, 0.1, 0, 4, 0.3, 220, 0xaaaaaa);
-makeBlock(0, 0.1, -11, 220, 0.3, 4, 0xaaaaaa);
-makeBlock(0, 0.1, 11, 220, 0.3, 4, 0xaaaaaa);
+makeBlock(-11, 0.1, 0, 4, 0.3, 520, 0xaaaaaa);
+makeBlock(11, 0.1, 0, 4, 0.3, 520, 0xaaaaaa);
+makeBlock(0, 0.1, -11, 520, 0.3, 4, 0xaaaaaa);
+makeBlock(0, 0.1, 11, 520, 0.3, 4, 0xaaaaaa);
 
 // Road markings
-for (let i = -100; i <= 100; i += 12) {
+for (let i = -240; i <= 240; i += 12) {
     makeBlock(0, 0.12, i, 0.35, 0.03, 5, 0xffffff);
     makeBlock(i, 0.12, 0, 5, 0.03, 0.35, 0xffffff);
 }
@@ -156,7 +156,7 @@ function createTree(x, z) {
     addObstacle(x, z, 4, 4);
 }
 
-for (let i = -80; i <= 80; i += 20) {
+for (let i = -220; i <= 220; i += 20) {
     createTree(i, -80);
     createTree(i, 80);
     createTree(-80, i);
@@ -190,6 +190,167 @@ player.add(makePlayerPart(0.5, 0.9, 0, 0.8, 1.8, 0.8, 0x222244));
 
 player.position.set(0, 0, 20);
 scene.add(player);
+
+// =====================================
+// CYBERTRUCK + RACE TRACK
+// =====================================
+
+// A wide rectangular circuit around the expanded town.
+const trackEdge = 190;
+const trackWidth = 22;
+const trackColor = 0x24282d;
+makeBlock(0, 0.035, -trackEdge, trackEdge * 2 + trackWidth, 0.18, trackWidth, trackColor);
+makeBlock(0, 0.035, trackEdge, trackEdge * 2 + trackWidth, 0.18, trackWidth, trackColor);
+makeBlock(-trackEdge, 0.035, 0, trackWidth, 0.18, trackEdge * 2 + trackWidth, trackColor);
+makeBlock(trackEdge, 0.035, 0, trackWidth, 0.18, trackEdge * 2 + trackWidth, trackColor);
+for (let i = -trackEdge + 8; i < trackEdge; i += 14) {
+    makeBlock(i, 0.14, -trackEdge, 6, 0.035, 0.35, 0xffffff);
+    makeBlock(i, 0.14, trackEdge, 6, 0.035, 0.35, 0xffffff);
+    makeBlock(-trackEdge, 0.14, i, 0.35, 0.035, 6, 0xffffff);
+    makeBlock(trackEdge, 0.14, i, 0.35, 0.035, 6, 0xffffff);
+}
+
+function makeRaceGate(x, z, color, horizontal = true) {
+    const gate = new THREE.Group();
+    const postGeo = new THREE.BoxGeometry(1.2, 9, 1.2);
+    const beamGeo = new THREE.BoxGeometry(horizontal ? 24 : 1.2, 1.2, horizontal ? 1.2 : 24);
+    const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.18 });
+    const left = new THREE.Mesh(postGeo, mat);
+    const right = new THREE.Mesh(postGeo, mat);
+    left.position.set(horizontal ? -11 : 0, 4.5, horizontal ? 0 : -11);
+    right.position.set(horizontal ? 11 : 0, 4.5, horizontal ? 0 : 11);
+    const beam = new THREE.Mesh(beamGeo, mat);
+    beam.position.y = 9;
+    gate.add(left, right, beam);
+    gate.position.set(x, 0, z);
+    scene.add(gate);
+}
+
+// Start/finish gate and the four visible checkpoints.
+makeRaceGate(0, -trackEdge, 0xffd43b, true);
+makeRaceGate(trackEdge, 0, 0x35d6ff, false);
+makeRaceGate(0, trackEdge, 0x35d6ff, true);
+makeRaceGate(-trackEdge, 0, 0x35d6ff, false);
+
+// Build a stylized stainless-steel electric pickup truck.
+const cyberTruck = new THREE.Group();
+const truckBodyMat = new THREE.MeshStandardMaterial({ color: 0x9ca6ad, metalness: 0.88, roughness: 0.28 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x171d22, metalness: 0.35, roughness: 0.65 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x173b4d, metalness: 0.65, roughness: 0.18 });
+const lightMat = new THREE.MeshStandardMaterial({ color: 0xeafaff, emissive: 0xbbeeff, emissiveIntensity: 1.1 });
+const truckPart = (sx, sy, sz, x, y, z, material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    cyberTruck.add(mesh);
+    return mesh;
+};
+truckPart(4.4, 1.25, 8, 0, 1.65, 0, truckBodyMat);
+truckPart(4.05, 1.65, 3.6, 0, 2.85, -0.45, truckBodyMat);
+truckPart(3.85, 1.15, 3.1, 0, 3.05, -0.5, glassMat);
+truckPart(4.15, 0.22, 2.1, 0, 2.45, 2.75, darkMat); // open truck bed
+truckPart(4.35, 0.18, 0.25, 0, 2.2, -4.05, lightMat);
+truckPart(0.25, 0.25, 0.25, -2.1, 1.8, -4.08, lightMat);
+truckPart(0.25, 0.25, 0.25, 2.1, 1.8, -4.08, lightMat);
+const truckWheels = [];
+for (const x of [-2.15, 2.15]) {
+    for (const z of [-2.55, 2.65]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.55, 12), darkMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(x, 0.95, z);
+        wheel.castShadow = true;
+        cyberTruck.add(wheel);
+        truckWheels.push(wheel);
+    }
+}
+cyberTruck.position.set(0, 0, 30);
+scene.add(cyberTruck);
+
+let drivingTruck = false;
+let truckSpeed = 0;
+const raceCheckpoints = [
+    new THREE.Vector3(trackEdge, 0, -trackEdge),
+    new THREE.Vector3(trackEdge, 0, trackEdge),
+    new THREE.Vector3(-trackEdge, 0, trackEdge),
+    new THREE.Vector3(-trackEdge, 0, -trackEdge),
+    new THREE.Vector3(0, 0, -trackEdge)
+];
+let raceActive = false;
+let raceCheckpoint = 0;
+let raceStartTime = 0;
+let raceElapsed = 0;
+let raceMessage = "Find the Cybertruck near the town center. Press E to drive.";
+const raceStatus = document.getElementById("race-status");
+
+function updateRaceHud() {
+    if (!raceStatus) return;
+    if (raceActive) {
+        raceStatus.textContent = `🏁 Race: checkpoint ${Math.min(raceCheckpoint + 1, 4)}/4 · ${(raceElapsed / 1000).toFixed(1)}s`;
+    } else {
+        raceStatus.textContent = raceMessage;
+    }
+}
+
+function startRace() {
+    raceActive = true;
+    raceCheckpoint = 0;
+    raceStartTime = performance.now();
+    raceElapsed = 0;
+    raceMessage = "Race started! Follow the glowing gates around town.";
+    updateRaceHud();
+}
+
+function updateRace() {
+    if (!raceActive || !drivingTruck) return;
+    raceElapsed = performance.now() - raceStartTime;
+    const target = raceCheckpoints[raceCheckpoint];
+    const distance = Math.hypot(cyberTruck.position.x - target.x, cyberTruck.position.z - target.z);
+    if (distance < 15) {
+        if (raceCheckpoint < raceCheckpoints.length - 1) {
+            raceCheckpoint++;
+            raceMessage = `Checkpoint ${raceCheckpoint}/4 reached!`;
+        } else {
+            raceActive = false;
+            raceMessage = `🏆 Race complete! Time: ${(raceElapsed / 1000).toFixed(2)} seconds`;
+        }
+        updateRaceHud();
+    }
+}
+
+function toggleTruck() {
+    if (drivingTruck) {
+        drivingTruck = false;
+        player.visible = true;
+        player.position.set(cyberTruck.position.x + 5, 0, cyberTruck.position.z);
+        player.rotation.y = cyberTruck.rotation.y;
+        raceMessage = "You got out of the Cybertruck. Press E beside it to drive again.";
+        updateRaceHud();
+        return;
+    }
+    const distance = player.position.distanceTo(cyberTruck.position);
+    if (distance < 12) {
+        drivingTruck = true;
+        player.visible = false;
+        truckSpeed = 0;
+        raceMessage = "Driving Cybertruck! Press R near the start gate to begin a race.";
+        updateRaceHud();
+    }
+}
+
+const mobileEnterButton = document.getElementById("mobile-enter");
+const mobileRaceButton = document.getElementById("mobile-race");
+if (mobileEnterButton) mobileEnterButton.addEventListener("click", toggleTruck);
+if (mobileRaceButton) mobileRaceButton.addEventListener("click", () => {
+    if (!drivingTruck) {
+        raceMessage = "Get in the Cybertruck first, then drive to the yellow start gate.";
+    } else if (Math.hypot(cyberTruck.position.x, cyberTruck.position.z + trackEdge) < 28) {
+        startRace();
+    } else {
+        raceMessage = "Drive to the yellow start/finish gate to begin the race.";
+    }
+    updateRaceHud();
+});
 
 // =====================================
 // MULTIPLAYER CONNECTION
@@ -325,7 +486,15 @@ function updateMultiplayer() {
 const keys = {};
 
 window.addEventListener("keydown", (event) => {
-    keys[event.key.toLowerCase()] = true;
+    const key = event.key.toLowerCase();
+    keys[key] = true;
+    if (key === "e" && !event.repeat) toggleTruck();
+    if (key === "r" && !event.repeat && drivingTruck) {
+        const nearStart = Math.hypot(cyberTruck.position.x, cyberTruck.position.z + trackEdge) < 28;
+        if (nearStart) startRace();
+        else raceMessage = "Drive to the yellow start/finish gate to begin the race.";
+        updateRaceHud();
+    }
 });
 
 window.addEventListener("keyup", (event) => {
@@ -417,6 +586,23 @@ if (joystick && joystickBase && joystickStick) {
 const clock = new THREE.Clock();
 
 function movePlayer(delta) {
+    if (drivingTruck) {
+        const accelerating = keys["w"] || keys["arrowup"] || joystickInput.y < -0.2;
+        const braking = keys["s"] || keys["arrowdown"] || joystickInput.y > 0.35;
+        if (accelerating) truckSpeed = Math.min(truckSpeed + 28 * delta, 42);
+        else if (braking) truckSpeed = Math.max(truckSpeed - 42 * delta, -12);
+        else truckSpeed *= Math.pow(0.94, delta * 60);
+        const steering = (keys["a"] || keys["arrowleft"] ? 1 : 0) - (keys["d"] || keys["arrowright"] ? 1 : 0) - joystickInput.x;
+        if (Math.abs(truckSpeed) > 0.5) cyberTruck.rotation.y += steering * 1.65 * delta * Math.sign(truckSpeed);
+        const forward = new THREE.Vector3(Math.sin(cyberTruck.rotation.y), 0, Math.cos(cyberTruck.rotation.y));
+        cyberTruck.position.addScaledVector(forward, truckSpeed * delta);
+        cyberTruck.position.x = THREE.MathUtils.clamp(cyberTruck.position.x, -245, 245);
+        cyberTruck.position.z = THREE.MathUtils.clamp(cyberTruck.position.z, -245, 245);
+        for (const wheel of truckWheels) wheel.rotation.x += truckSpeed * delta / 0.92;
+        updateRace();
+        return;
+    }
+
     const speed = 12;
     const movement = new THREE.Vector3();
 
@@ -448,8 +634,8 @@ function movePlayer(delta) {
         player.rotation.y = Math.atan2(movement.x, movement.z);
     }
 
-    player.position.x = THREE.MathUtils.clamp(player.position.x, -100, 100);
-    player.position.z = THREE.MathUtils.clamp(player.position.z, -100, 100);
+    player.position.x = THREE.MathUtils.clamp(player.position.x, -245, 245);
+    player.position.z = THREE.MathUtils.clamp(player.position.z, -245, 245);
 }
 
 // =====================================
@@ -457,21 +643,14 @@ function movePlayer(delta) {
 // =====================================
 
 function updateCamera() {
-    const offset = new THREE.Vector3(0, 7, 12);
-
-    offset.applyAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        player.rotation.y
-    );
-
-    const targetPosition = player.position.clone().add(offset);
-    camera.position.lerp(targetPosition, 0.1);
-
-    camera.lookAt(
-        player.position.x,
-        player.position.y + 3,
-        player.position.z
-    );
+    const target = drivingTruck ? cyberTruck : player;
+    const followDistance = drivingTruck ? 18 : 14;
+    const followHeight = drivingTruck ? 9 : 8;
+    const offset = new THREE.Vector3(0, followHeight, followDistance);
+    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), target.rotation.y);
+    const targetPosition = target.position.clone().add(offset);
+    camera.position.lerp(targetPosition, 0.12);
+    camera.lookAt(target.position.x, target.position.y + (drivingTruck ? 2.5 : 3), target.position.z);
 }
 
 // =====================================
@@ -486,6 +665,7 @@ function animate() {
     movePlayer(delta);
     updateCamera();
     updateMultiplayer();
+    updateRaceHud();
 
     renderer.render(scene, camera);
 }
