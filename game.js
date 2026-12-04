@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from "https://cdn.jsdelivr.net/npm/three@0.170.0/e
 // Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x9bdcff, 260, 1050);
+scene.fog = new THREE.Fog(0xb9e6ff, 420, 1450);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(
@@ -23,19 +23,26 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMappingExposure = 1;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
 // Lighting
-const sunlight = new THREE.DirectionalLight(0xffffff, 2.4);
-sunlight.position.set(50, 80, 30);
+const sunlight = new THREE.DirectionalLight(0xffffff, 2.0);
+sunlight.position.set(-80, 140, -60);
+sunlight.shadow.mapSize.set(2048, 2048);
+sunlight.shadow.camera.left = -650;
+sunlight.shadow.camera.right = 650;
+sunlight.shadow.camera.top = 650;
+sunlight.shadow.camera.bottom = -650;
+sunlight.shadow.bias = -0.00015;
 sunlight.castShadow = true;
 scene.add(sunlight);
 
-const ambient = new THREE.HemisphereLight(0xe6f6ff, 0x83a96b, 1.35);
+const ambient = new THREE.HemisphereLight(0xffffff, 0x78945b, 1.65);
 scene.add(ambient);
 
 // =====================================
@@ -77,8 +84,8 @@ function canMoveTo(x, z) {
 function makeBlock(x, y, z, sx, sy, sz, color) {
     const smallestSide = Math.min(sx, sy, sz);
     const bevel = Math.max(0.005, Math.min(0.28, smallestSide * 0.18));
-    const geometry = new RoundedBoxGeometry(sx, sy, sz, 3, bevel);
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+    const geometry = new THREE.BoxGeometry(sx, sy, sz);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 });
     const block = new THREE.Mesh(geometry, material);
 
     block.position.set(x, y, z);
@@ -90,7 +97,7 @@ function makeBlock(x, y, z, sx, sy, sz, color) {
 }
 
 // Ground
-makeBlock(0, -0.5, 0, 1200, 1, 1200, 0x65c95b);
+makeBlock(0, -0.5, 0, 1200, 1, 1200, 0x65c94f);
 
 // =====================================
 // ROADS
@@ -158,7 +165,9 @@ createBuilding(55, 55, 0xeeee55, 18, 15, 18);
 
 function createTree(x, z) {
     makeBlock(x, 2, z, 2, 4, 2, 0x805020);
-    makeBlock(x, 5, z, 6, 4, 6, 0x228b22);
+    makeBlock(x, 5, z, 6, 4, 6, 0x32b84a);
+    makeBlock(x - 2.1, 4.4, z + 0.2, 2.8, 2.8, 2.8, 0x43c957);
+    makeBlock(x + 1.9, 4.6, z - 0.2, 2.7, 3, 2.7, 0x279f3d);
     addObstacle(x, z, 4, 4);
 }
 
@@ -183,8 +192,8 @@ for (let i = -360; i <= 360; i += 60) {
 // =====================================
 
 function makePlayerPart(x, y, z, sx, sy, sz, color) {
-    const geometry = new RoundedBoxGeometry(sx, sy, sz, 3, Math.min(0.16, Math.min(sx, sy, sz) * 0.18));
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
+    const geometry = new THREE.BoxGeometry(sx, sy, sz);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0 });
     const part = new THREE.Mesh(geometry, material);
 
     part.position.set(x, y, z);
@@ -194,14 +203,38 @@ function makePlayerPart(x, y, z, sx, sy, sz, color) {
     return part;
 }
 
-const player = new THREE.Group();
+function addClassicFace(character, skinColor = 0xffcc99) {
+    // The avatar faces toward -Z, like a classic block-style Roblox character.
+    const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+    const black = new THREE.MeshStandardMaterial({ color: 0x202020, roughness: 1 });
+    const smile = new THREE.MeshStandardMaterial({ color: 0x633d2d, roughness: 1 });
+    for (const x of [-0.34, 0.34]) {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.06), white);
+        eye.position.set(x, 4.78, -0.79);
+        character.add(eye);
+        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.035), black);
+        pupil.position.set(x, 4.77, -0.835);
+        character.add(pupil);
+    }
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.045), smile);
+    mouth.position.set(0, 4.32, -0.80);
+    character.add(mouth);
+}
 
-player.add(makePlayerPart(0, 2.8, 0, 2, 2.5, 1, 0x3366ff));
-player.add(makePlayerPart(0, 4.6, 0, 1.5, 1.5, 1.5, 0xffcc99));
-player.add(makePlayerPart(-1.3, 2.8, 0, 0.7, 2.4, 0.7, 0xffcc99));
-player.add(makePlayerPart(1.3, 2.8, 0, 0.7, 2.4, 0.7, 0xffcc99));
-player.add(makePlayerPart(-0.5, 0.9, 0, 0.8, 1.8, 0.8, 0x222244));
-player.add(makePlayerPart(0.5, 0.9, 0, 0.8, 1.8, 0.8, 0x222244));
+function createClassicAvatar(shirtColor = 0x3366ff, pantsColor = 0x222244, skinColor = 0xffcc99) {
+    const character = new THREE.Group();
+    // Square torso, rectangular arms and legs, and a large square head.
+    character.add(makePlayerPart(0, 2.8, 0, 2, 2.5, 1, shirtColor));
+    character.add(makePlayerPart(0, 4.6, 0, 1.5, 1.5, 1.5, skinColor));
+    character.add(makePlayerPart(-1.3, 2.8, 0, 0.7, 2.4, 0.7, skinColor));
+    character.add(makePlayerPart(1.3, 2.8, 0, 0.7, 2.4, 0.7, skinColor));
+    character.add(makePlayerPart(-0.5, 0.9, 0, 0.8, 1.8, 0.8, pantsColor));
+    character.add(makePlayerPart(0.5, 0.9, 0, 0.8, 1.8, 0.8, pantsColor));
+    addClassicFace(character, skinColor);
+    return character;
+}
+
+const player = createClassicAvatar(0x1769ff, 0x263b73, 0xffcc99);
 
 player.position.set(0, 0, 20);
 scene.add(player);
@@ -249,9 +282,9 @@ makeRaceGate(-trackEdge, 0, 0x35d6ff, false);
 
 // Futuristic electric pickup: faceted silhouette, rounded edges, neon light bars.
 const cyberTruck = new THREE.Group();
-const truckBodyMat = new THREE.MeshStandardMaterial({ color: 0xb8c8d2, metalness: 0.92, roughness: 0.2 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x101722, metalness: 0.55, roughness: 0.35 });
-const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x092d49, metalness: 0.55, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
+const truckBodyMat = new THREE.MeshStandardMaterial({ color: 0xb8c8d2, metalness: 0.35, roughness: 0.48 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x182536, metalness: 0.12, roughness: 0.62 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x164c70, metalness: 0.18, roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.25 });
 const neonMat = new THREE.MeshStandardMaterial({ color: 0x6ff6ff, emissive: 0x12cfff, emissiveIntensity: 2.2 });
 const violetMat = new THREE.MeshStandardMaterial({ color: 0x9c78ff, emissive: 0x542cff, emissiveIntensity: 1.1 });
 const truckPart = (sx, sy, sz, x, y, z, material, radius = 0.18) => {
@@ -406,28 +439,11 @@ if (socket) {
 
 function createOtherPlayer(id) {
     if (otherPlayers[id]) return otherPlayers[id];
-
-    const character = new THREE.Group();
-
-    function part(x, y, z, sx, sy, sz, color) {
-        const geometry = new THREE.BoxGeometry(sx, sy, sz);
-        const material = new THREE.MeshStandardMaterial({ color });
-        const mesh = new THREE.Mesh(geometry, material);
-
-        mesh.position.set(x, y, z);
-        character.add(mesh);
-    }
-
-    part(0, 2.8, 0, 2, 2.5, 1, 0xff4444);
-    part(0, 4.6, 0, 1.5, 1.5, 1.5, 0xffcc99);
-    part(-1.3, 2.8, 0, 0.7, 2.4, 0.7, 0xffcc99);
-    part(1.3, 2.8, 0, 0.7, 2.4, 0.7, 0xffcc99);
-    part(-0.5, 0.9, 0, 0.8, 1.8, 0.8, 0x222244);
-    part(0.5, 0.9, 0, 0.8, 1.8, 0.8, 0x222244);
-
+    const palette = [0xff4b4b, 0x20b879, 0xffa62b, 0x9b6cff, 0x16a6c9, 0xf05ca8];
+    const color = palette[Object.keys(otherPlayers).length % palette.length];
+    const character = createClassicAvatar(color, 0x303b55, 0xffcc99);
     scene.add(character);
     otherPlayers[id] = character;
-
     return character;
 }
 
