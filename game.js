@@ -160,6 +160,66 @@ createBuilding(-55, 55, 0x44ddbb, 18, 15, 18);
 createBuilding(55, 55, 0xeeee55, 18, 15, 18);
 
 // =====================================
+// STOCK_STORE - WALK-IN PLAYER SHOP
+// =====================================
+const storeCenter = new THREE.Vector3(0, 0, -58);
+const storeWidth = 26;
+const storeDepth = 22;
+const storeWall = 1.2;
+const storeWallColor = 0x3f79c9;
+// Floor and roof are separate so the player can see and walk around inside.
+makeBlock(0, 0.08, storeCenter.z, storeWidth, 0.16, storeDepth, 0xe8edf5);
+makeBlock(0, 11, storeCenter.z, storeWidth + 1, 0.8, storeDepth + 1, 0x273a5a);
+// Side and back walls.
+makeBlock(-storeWidth / 2, 5.5, storeCenter.z, storeWall, 11, storeDepth, storeWallColor);
+makeBlock(storeWidth / 2, 5.5, storeCenter.z, storeWall, 11, storeDepth, storeWallColor);
+makeBlock(0, 5.5, storeCenter.z - storeDepth / 2, storeWidth, 11, storeWall, storeWallColor);
+// Front wall has a wide doorway in the middle.
+makeBlock(-8, 5.5, storeCenter.z + storeDepth / 2, 10, 11, storeWall, storeWallColor);
+makeBlock(8, 5.5, storeCenter.z + storeDepth / 2, 10, 11, storeWall, storeWallColor);
+makeBlock(0, 9.2, storeCenter.z + storeDepth / 2, 6, 3.6, storeWall, storeWallColor);
+// Collision follows the actual walls, leaving the entrance open.
+addObstacle(-storeWidth / 2, storeCenter.z, storeWall, storeDepth);
+addObstacle(storeWidth / 2, storeCenter.z, storeWall, storeDepth);
+addObstacle(0, storeCenter.z - storeDepth / 2, storeWidth, storeWall);
+addObstacle(-8, storeCenter.z + storeDepth / 2, 10, storeWall);
+addObstacle(8, storeCenter.z + storeDepth / 2, 10, storeWall);
+// Bright entrance trim, display shelves, counter and sample items.
+makeBlock(-3.5, 1.4, storeCenter.z + 10.7, 0.35, 2.8, 0.35, 0xffd34e);
+makeBlock(3.5, 1.4, storeCenter.z + 10.7, 0.35, 2.8, 0.35, 0xffd34e);
+makeBlock(0, 3.05, storeCenter.z + 10.7, 7.3, 0.3, 0.35, 0xffd34e);
+makeBlock(0, 1.5, storeCenter.z - 5.5, 12, 1.1, 2, 0x80502c);
+for (const x of [-8, 8]) {
+    makeBlock(x, 3.2, storeCenter.z - 2, 2, 5.8, 1.2, 0x9a6339);
+    makeBlock(x, 6.2, storeCenter.z - 2, 2.2, 0.25, 1.5, 0xffd34e);
+}
+for (const [x, color] of [[-8,0xff6b9a],[-4,0x50c8ff],[0,0x8cdd72],[4,0xb18aff],[8,0xffc44d]]) {
+    makeBlock(x, 2.3, storeCenter.z - 2, 1.25, 1.2, 1.25, color);
+}
+// Make a readable sign texture without requiring an external font or image.
+const signCanvas = document.createElement('canvas');
+signCanvas.width = 1024; signCanvas.height = 256;
+const signCtx = signCanvas.getContext('2d');
+signCtx.fillStyle = '#fff4c2'; signCtx.fillRect(0, 0, 1024, 256);
+signCtx.strokeStyle = '#263b73'; signCtx.lineWidth = 18; signCtx.strokeRect(9, 9, 1006, 238);
+signCtx.fillStyle = '#263b73'; signCtx.font = 'bold 112px Arial'; signCtx.textAlign = 'center'; signCtx.textBaseline = 'middle'; signCtx.fillText('Stock_Store', 512, 132);
+const signTexture = new THREE.CanvasTexture(signCanvas);
+signTexture.colorSpace = THREE.SRGBColorSpace;
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.25), new THREE.MeshBasicMaterial({ map: signTexture, side: THREE.DoubleSide }));
+sign.position.set(0, 8.2, storeCenter.z + 11.35);
+scene.add(sign);
+// Interior and exterior locator signs.
+function addStoreLabel(text, x, y, z, color = '#ffffff') {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d'); ctx.fillStyle = 'rgba(25,43,69,.92)'; ctx.fillRect(0,0,512,128);
+    ctx.fillStyle = color; ctx.font = 'bold 48px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text,256,64);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8,2), new THREE.MeshBasicMaterial({map:tex, side:THREE.DoubleSide}));
+    mesh.position.set(x,y,z); scene.add(mesh);
+}
+addStoreLabel('ENTER • PRESS E', 0, 5.8, storeCenter.z + 11.42, '#ffe27a');
+
+// =====================================
 // TREES
 // =====================================
 
@@ -366,6 +426,128 @@ try {
     }
 } catch (error) {
     console.warn("Could not load saved quest progress:", error);
+}
+
+// Shop inventory is saved alongside quest progress and BoBucks.
+const shopCatalog = [
+    { id: 'cap', name: 'Cool Cap', category: 'Accessories', price: 100, description: 'A bright blue cap for your avatar.', color: 0x2878dc },
+    { id: 'crown', name: 'Golden Crown', category: 'Accessories', price: 450, description: 'A shiny crown fit for a town legend.', color: 0xffd43b },
+    { id: 'shades', name: 'Star Shades', category: 'Accessories', price: 250, description: 'Cool sunglasses for sunny days.', color: 0x202b3b },
+    { id: 'sofa', name: 'Comfy Sofa', category: 'Furniture', price: 300, description: 'A cozy sofa for your future home.', color: 0x8b5cf6 },
+    { id: 'lamp', name: 'Neon Lamp', category: 'Furniture', price: 180, description: 'A glowing lamp to brighten a room.', color: 0x4de7ff },
+    { id: 'table', name: 'Wooden Table', category: 'Furniture', price: 220, description: 'A classic table for your house.', color: 0x9b6337 },
+    { id: 'starter_home', name: 'Starter House', category: 'Houses', price: 1200, description: 'Your first little home in Block Town.', color: 0x5ca8ff },
+    { id: 'modern_home', name: 'Modern House', category: 'Houses', price: 3500, description: 'A sleek home with a bright modern look.', color: 0x9c78ff },
+    { id: 'mansion', name: 'Luxury Mansion', category: 'Houses', price: 8000, description: 'The ultimate dream home!', color: 0xf5c542 }
+];
+let ownedShopItems = [];
+let activeShopCategory = 'Accessories';
+let shopOpen = false;
+try {
+    const savedShop = JSON.parse(localStorage.getItem('blockTownShopData') || 'null');
+    if (savedShop && Array.isArray(savedShop.owned)) ownedShopItems = savedShop.owned;
+} catch (error) { console.warn('Could not load Stock_Store purchases:', error); }
+function saveShopData() {
+    try { localStorage.setItem('blockTownShopData', JSON.stringify({ owned: ownedShopItems })); }
+    catch (error) { console.warn('Could not save Stock_Store purchases:', error); }
+}
+function isInsideStore() {
+    return Math.abs(player.position.x) < 10.5 && player.position.z > storeCenter.z - 9.5 && player.position.z < storeCenter.z + 9.5;
+}
+function setShopMessage(message) {
+    const el = document.getElementById('shop-message'); if (el) el.textContent = message;
+}
+function renderShop() {
+    const list = document.getElementById('shop-items');
+    const balance = document.getElementById('shop-balance');
+    if (!list || !balance) return;
+    balance.textContent = `💰 ${boBucks.toLocaleString()} BoBucks`;
+    list.innerHTML = shopCatalog.filter(item => item.category === activeShopCategory).map(item => {
+        const owned = ownedShopItems.includes(item.id);
+        return `<article class="shop-item"><div class="shop-item-icon" style="background:#${item.color.toString(16).padStart(6,'0')}">${item.category === 'Accessories' ? '🧢' : item.category === 'Furniture' ? '🛋️' : '🏠'}</div><div class="shop-item-info"><strong>${item.name}</strong><p>${item.description}</p><b>🪙 ${item.price.toLocaleString()} BoBucks</b></div><button class="shop-buy" data-shop-item="${item.id}" ${owned ? 'disabled' : ''}>${owned ? 'Owned ✓' : 'Buy'}</button></article>`;
+    }).join('');
+}
+function openShop() {
+    if (drivingTruck) return;
+    shopOpen = true;
+    const panel = document.getElementById('shop-panel');
+    if (panel) panel.classList.add('open');
+    renderShop();
+    setShopMessage('Welcome to Stock_Store! Choose something you like.');
+}
+function closeShop() {
+    shopOpen = false;
+    const panel = document.getElementById('shop-panel');
+    if (panel) panel.classList.remove('open');
+}
+const appliedAccessories = new Set();
+function applyPurchasedAccessory(id) {
+    if (appliedAccessories.has(id)) return;
+    if (id === 'cap') {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.42, 1.7), new THREE.MeshStandardMaterial({color:0x2878dc}));
+        cap.position.set(0, 5.48, 0); player.add(cap);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.65), new THREE.MeshStandardMaterial({color:0x1554a8}));
+        brim.position.set(0, 5.34, -0.65); player.add(brim);
+    } else if (id === 'crown') {
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.92, 0.65, 8), new THREE.MeshStandardMaterial({color:0xffd43b, metalness:0.55, roughness:0.28}));
+        crown.position.set(0, 5.55, 0); player.add(crown);
+        for (let i=0;i<5;i++) { const point = new THREE.Mesh(new THREE.ConeGeometry(0.18,0.55,4), crown.material); const a=i/5*Math.PI*2; point.position.set(Math.cos(a)*0.62,5.98,Math.sin(a)*0.62); player.add(point); }
+    } else if (id === 'shades') {
+        const material = new THREE.MeshStandardMaterial({color:0x182536, metalness:0.4, roughness:0.2});
+        for (const x of [-0.34,0.34]) { const lens = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.22,0.1),material); lens.position.set(x,4.78,-0.88); player.add(lens); }
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.08,0.1),material); bridge.position.set(0,4.78,-0.89); player.add(bridge);
+    }
+    appliedAccessories.add(id);
+}
+function spawnPurchasedHouse(id) {
+    const plots = { starter_home: [-130, 0], modern_home: [130, 0], mansion: [0, 130] };
+    const plot = plots[id]; if (!plot || scene.getObjectByName(`owned-house-${id}`)) return;
+    const [x,z] = plot;
+    const group = new THREE.Group(); group.name = `owned-house-${id}`;
+    const colors = {starter_home:0x5ca8ff,modern_home:0x9c78ff,mansion:0xf5c542};
+    const width = id === 'mansion' ? 24 : 18;
+    const depth = id === 'mansion' ? 22 : 18;
+    const height = id === 'mansion' ? 13 : 10;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),new THREE.MeshStandardMaterial({color:colors[id],roughness:0.85}));
+    wall.position.y=height/2; wall.castShadow=true; wall.receiveShadow=true; group.add(wall);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(width*0.78,6,4),new THREE.MeshStandardMaterial({color:0x39445a}));
+    roof.rotation.y=Math.PI/4; roof.position.y=height+2.5; group.add(roof);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.4,4,0.2),new THREE.MeshStandardMaterial({color:0x70452b})); door.position.set(0,2,depth/2+0.12); group.add(door);
+    for (const side of [-1,1]) { const win=new THREE.Mesh(new THREE.BoxGeometry(3,2.5,0.2),new THREE.MeshStandardMaterial({color:0x9deaff,metalness:0.2,roughness:0.2})); win.position.set(side*width*0.28, height*0.62, depth/2+0.13); group.add(win); }
+    group.position.set(x,0,z); scene.add(group); addObstacle(x,z,width+1,depth+1);
+}
+function applyOwnedShopItems() {
+    for (const id of ownedShopItems) {
+        applyPurchasedAccessory(id);
+        spawnPurchasedHouse(id);
+    }
+}
+
+function buyShopItem(id) {
+    const item = shopCatalog.find(entry => entry.id === id);
+    if (!item || ownedShopItems.includes(id)) return;
+    if (boBucks < item.price) { setShopMessage(`You need ${(item.price - boBucks).toLocaleString()} more BoBucks for ${item.name}.`); return; }
+    boBucks -= item.price;
+    ownedShopItems.push(id);
+    applyPurchasedAccessory(id);
+    spawnPurchasedHouse(id);
+    saveShopData(); saveQuestData(); updateMoneyDisplay(); renderShop();
+    setShopMessage(`You bought ${item.name}! Enjoy your new item.`);
+}
+applyOwnedShopItems();
+const shopPanel = document.getElementById('shop-panel');
+if (shopPanel) {
+    shopPanel.addEventListener('click', event => {
+        const categoryButton = event.target.closest('[data-shop-category]');
+        if (categoryButton) {
+            activeShopCategory = categoryButton.dataset.shopCategory;
+            shopPanel.querySelectorAll('[data-shop-category]').forEach(button => button.classList.toggle('active', button === categoryButton));
+            renderShop(); return;
+        }
+        const buyButton = event.target.closest('[data-shop-item]');
+        if (buyButton) buyShopItem(buyButton.dataset.shopItem);
+        if (event.target.closest('#shop-close')) closeShop();
+    });
 }
 
 const moneyDisplay = document.getElementById("money");
@@ -621,7 +803,12 @@ const keys = {};
 window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     keys[key] = true;
-    if (key === "e" && !event.repeat) toggleTruck();
+    if (key === "e" && !event.repeat) {
+        if (shopOpen) closeShop();
+        else if (!drivingTruck && isInsideStore()) openShop();
+        else toggleTruck();
+    }
+    if (key === "escape" && shopOpen) closeShop();
     if (key === "r" && !event.repeat && drivingTruck) {
         const nearStart = Math.hypot(cyberTruck.position.x, cyberTruck.position.z + trackEdge) < 28;
         if (nearStart) startRace();
@@ -719,6 +906,7 @@ if (joystick && joystickBase && joystickStick) {
 const clock = new THREE.Clock();
 
 function movePlayer(delta) {
+    if (shopOpen) return;
     if (drivingTruck) {
         const accelerating = keys["w"] || keys["arrowup"] || joystickInput.y < -0.2;
         const braking = keys["s"] || keys["arrowdown"] || joystickInput.y > 0.35;
