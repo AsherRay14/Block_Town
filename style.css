@@ -184,3 +184,39 @@ canvas {
     transform: translateY(3px);
     box-shadow: 0 1px 0 #164b91;
 }
+
+
+/* Quest board and reward cards */
+#quests-panel {
+    width: min(310px, calc(100vw - 48px));
+    max-height: min(52vh, 470px);
+    margin-top: 12px;
+    padding: 11px;
+    overflow-y: auto;
+    pointer-events: auto;
+    color: #24334a;
+    text-shadow: none;
+    background: rgba(255, 255, 255, 0.96);
+    border: 3px solid #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 5px 0 rgba(29, 57, 91, 0.25), 0 10px 24px rgba(20,40,65,0.18);
+}
+#quests-panel h2 { margin: 0; font-size: 20px; color: #24518b; }
+.quest-hint { margin: 4px 0 9px; font-size: 12px; color: #607087; }
+.quest-card { margin-top: 8px; padding: 9px; background: #edf5ff; border: 2px solid #d2e4fb; border-radius: 12px; }
+.quest-card.is-claimed { background: #eef9ef; border-color: #c5e8c9; }
+.quest-top, .quest-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.quest-top strong { font-size: 13px; color: #233b5b; }
+.quest-reward { white-space: nowrap; font-size: 11px; font-weight: 800; color: #986000; }
+.quest-description { margin: 4px 0 7px; font-size: 11px; color: #5b6b80; }
+.quest-bar { height: 8px; overflow: hidden; background: #d4dfec; border-radius: 99px; }
+.quest-bar span { display: block; height: 100%; background: linear-gradient(90deg, #40bf76, #8bdc59); border-radius: inherit; }
+.quest-bottom { min-height: 26px; margin-top: 7px; }
+.quest-progress, .quest-claimed { font-size: 11px; font-weight: 700; color: #53677e; }
+.quest-claimed { color: #26834a; }
+.quest-claim { border: 0; border-radius: 8px; padding: 6px 9px; color: white; background: #269c59; box-shadow: 0 3px 0 #187340; font-size: 11px; font-weight: 800; cursor: pointer; }
+.quest-claim:active { transform: translateY(2px); box-shadow: 0 1px 0 #187340; }
+@media (max-width: 600px) {
+    #quests-panel { width: min(270px, calc(100vw - 36px)); max-height: 38vh; padding: 8px; }
+    #quests-panel h2 { font-size: 17px; }
+}
