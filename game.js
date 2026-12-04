@@ -192,7 +192,9 @@ for (let i = -360; i <= 360; i += 60) {
 // =====================================
 
 function makePlayerPart(x, y, z, sx, sy, sz, color) {
-    const geometry = new THREE.BoxGeometry(sx, sy, sz);
+    // Softly rounded corners keep the classic block-avatar silhouette.
+    const cornerRadius = Math.min(0.16, Math.min(sx, sy, sz) * 0.16);
+    const geometry = new RoundedBoxGeometry(sx, sy, sz, 3, cornerRadius);
     const material = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0 });
     const part = new THREE.Mesh(geometry, material);
 
@@ -209,14 +211,14 @@ function addClassicFace(character, skinColor = 0xffcc99) {
     const black = new THREE.MeshStandardMaterial({ color: 0x202020, roughness: 1 });
     const smile = new THREE.MeshStandardMaterial({ color: 0x633d2d, roughness: 1 });
     for (const x of [-0.34, 0.34]) {
-        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.06), white);
+        const eye = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.28, 0.06, 2, 0.025), white);
         eye.position.set(x, 4.78, -0.79);
         character.add(eye);
-        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.035), black);
+        const pupil = new THREE.Mesh(new RoundedBoxGeometry(0.10, 0.16, 0.035, 2, 0.012), black);
         pupil.position.set(x, 4.77, -0.835);
         character.add(pupil);
     }
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.045), smile);
+    const mouth = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.07, 0.045, 2, 0.018), smile);
     mouth.position.set(0, 4.32, -0.80);
     character.add(mouth);
 }
@@ -338,6 +340,98 @@ let raceElapsed = 0;
 let raceMessage = "Find the Cybertruck near the town center. Press E to drive.";
 const raceStatus = document.getElementById("race-status");
 
+// =====================================
+// QUESTS + BOBUCKS
+// =====================================
+
+const questDefinitions = [
+    { id: "first_steps", title: "First Steps", description: "Walk 100 meters", goal: 100, reward: 50, type: "walk" },
+    { id: "town_explorer", title: "Town Explorer", description: "Walk 500 meters", goal: 500, reward: 150, type: "walk" },
+    { id: "city_marathon", title: "City Marathon", description: "Walk 2,500 meters", goal: 2500, reward: 600, type: "walk" },
+    { id: "truck_driver", title: "Truck Driver", description: "Drive 1,000 meters", goal: 1000, reward: 250, type: "drive" },
+    { id: "road_trip", title: "Road Trip", description: "Drive 5,000 meters", goal: 5000, reward: 700, type: "drive" },
+    { id: "rookie_racer", title: "Rookie Racer", description: "Finish 1 race", goal: 1, reward: 300, type: "races" },
+    { id: "speed_champion", title: "Speed Champion", description: "Finish 3 races", goal: 3, reward: 900, type: "races" }
+];
+
+let questProgress = { walk: 0, drive: 0, races: 0 };
+let claimedQuests = [];
+let boBucks = 0;
+try {
+    const savedQuestData = JSON.parse(localStorage.getItem("blockTownQuestData") || "null");
+    if (savedQuestData) {
+        questProgress = { ...questProgress, ...(savedQuestData.progress || {}) };
+        claimedQuests = Array.isArray(savedQuestData.claimed) ? savedQuestData.claimed : [];
+        boBucks = Number.isFinite(savedQuestData.boBucks) ? savedQuestData.boBucks : 0;
+    }
+} catch (error) {
+    console.warn("Could not load saved quest progress:", error);
+}
+
+const moneyDisplay = document.getElementById("money");
+const questList = document.getElementById("quest-list");
+
+function saveQuestData() {
+    try {
+        localStorage.setItem("blockTownQuestData", JSON.stringify({ progress: questProgress, claimed: claimedQuests, boBucks }));
+    } catch (error) {
+        console.warn("Could not save quest progress:", error);
+    }
+}
+
+function updateMoneyDisplay() {
+    if (moneyDisplay) moneyDisplay.textContent = `💰 ${boBucks.toLocaleString()} BoBucks`;
+}
+
+function renderQuests() {
+    if (!questList) return;
+    questList.innerHTML = questDefinitions.map((quest) => {
+        const progress = Math.min(questProgress[quest.type] || 0, quest.goal);
+        const complete = progress >= quest.goal;
+        const claimed = claimedQuests.includes(quest.id);
+        const percent = Math.min(100, (progress / quest.goal) * 100);
+        const action = claimed
+            ? '<span class="quest-claimed">✓ Claimed</span>'
+            : complete
+                ? `<button class="quest-claim" data-quest="${quest.id}">Claim +${quest.reward} BoBucks</button>`
+                : `<span class="quest-progress">${quest.type === "races" ? progress : Math.floor(progress).toLocaleString()} / ${quest.goal.toLocaleString()}</span>`;
+        return `<div class="quest-card ${claimed ? "is-claimed" : ""}">
+            <div class="quest-top"><strong>${quest.title}</strong><span class="quest-reward">🪙 ${quest.reward}</span></div>
+            <div class="quest-description">${quest.description}</div>
+            <div class="quest-bar"><span style="width:${percent}%"></span></div>
+            <div class="quest-bottom">${action}</div>
+        </div>`;
+    }).join("");
+}
+
+function updateQuestProgress(type, amount) {
+    if (!Object.prototype.hasOwnProperty.call(questProgress, type) || amount <= 0) return;
+    const previousWholeNumber = Math.floor(questProgress[type]);
+    questProgress[type] += amount;
+    // Refresh and save only when visible progress changes, not on every animation frame.
+    if (Math.floor(questProgress[type]) !== previousWholeNumber) {
+        saveQuestData();
+        renderQuests();
+    }
+}
+
+if (questList) {
+    questList.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-quest]");
+        if (!button) return;
+        const quest = questDefinitions.find((item) => item.id === button.dataset.quest);
+        if (!quest || claimedQuests.includes(quest.id) || questProgress[quest.type] < quest.goal) return;
+        claimedQuests.push(quest.id);
+        boBucks += quest.reward;
+        saveQuestData();
+        updateMoneyDisplay();
+        renderQuests();
+    });
+}
+
+updateMoneyDisplay();
+renderQuests();
+
 function updateRaceHud() {
     if (!raceStatus) return;
     if (raceActive) {
@@ -367,6 +461,7 @@ function updateRace() {
             raceMessage = `Checkpoint ${raceCheckpoint}/4 reached!`;
         } else {
             raceActive = false;
+            updateQuestProgress("races", 1);
             raceMessage = `🏆 Race complete! Time: ${(raceElapsed / 1000).toFixed(2)} seconds`;
         }
         updateRaceHud();
@@ -633,7 +728,9 @@ function movePlayer(delta) {
         const steering = (keys["a"] || keys["arrowleft"] ? 1 : 0) - (keys["d"] || keys["arrowright"] ? 1 : 0) - joystickInput.x;
         if (Math.abs(truckSpeed) > 0.5) cyberTruck.rotation.y += steering * 1.65 * delta * Math.sign(truckSpeed);
         const forward = new THREE.Vector3(Math.sin(cyberTruck.rotation.y), 0, Math.cos(cyberTruck.rotation.y));
+        const driveDistance = Math.abs(truckSpeed * delta);
         cyberTruck.position.addScaledVector(forward, truckSpeed * delta);
+        if (driveDistance > 0) updateQuestProgress("drive", driveDistance);
         cyberTruck.position.x = THREE.MathUtils.clamp(cyberTruck.position.x, -570, 570);
         cyberTruck.position.z = THREE.MathUtils.clamp(cyberTruck.position.z, -570, 570);
         for (const wheel of truckWheels) wheel.rotation.x += truckSpeed * delta / 0.92;
@@ -658,6 +755,7 @@ function movePlayer(delta) {
 
         const moveX = movement.x * speed * delta;
         const moveZ = movement.z * speed * delta;
+        updateQuestProgress("walk", Math.hypot(moveX, moveZ));
 
         const nextX = player.position.x + moveX;
         if (canMoveTo(nextX, player.position.z)) {
