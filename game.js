@@ -220,6 +220,112 @@ function addStoreLabel(text, x, y, z, color = '#ffffff') {
 addStoreLabel('ENTER • PRESS E', 0, 5.8, storeCenter.z + 11.42, '#ffe27a');
 
 // =====================================
+// HOUSE INTERIOR + FURNITURE PLACEMENT
+// =====================================
+const houseInteriorCenter = new THREE.Vector3(300, 0, 300);
+let insideHouse = false;
+let placedFurniture = [];
+let furnitureMeshes = [];
+const houseEntrances = [
+    {x:-30,z:-30,depth:16},{x:30,z:-30,depth:16},{x:-30,z:30,depth:16},{x:30,z:30,depth:16},
+    {x:-55,z:-55,depth:18},{x:55,z:-55,depth:18},{x:-55,z:55,depth:18},{x:55,z:55,depth:18}
+];
+// A furnished-home-sized room in a quiet interior instance area.
+makeBlock(houseInteriorCenter.x, 0.08, houseInteriorCenter.z, 34, 0.16, 28, 0xe8dfcf);
+makeBlock(houseInteriorCenter.x, 5.5, houseInteriorCenter.z - 14, 34, 11, 0.8, 0xf1c98f);
+makeBlock(houseInteriorCenter.x - 17, 5.5, houseInteriorCenter.z, 0.8, 11, 28, 0xf1c98f);
+makeBlock(houseInteriorCenter.x + 17, 5.5, houseInteriorCenter.z, 0.8, 11, 28, 0xf1c98f);
+// Front wall split around a doorway.
+makeBlock(houseInteriorCenter.x - 11, 5.5, houseInteriorCenter.z + 14, 12, 11, 0.8, 0xf1c98f);
+makeBlock(houseInteriorCenter.x + 11, 5.5, houseInteriorCenter.z + 14, 12, 11, 0xf1c98f);
+makeBlock(houseInteriorCenter.x, 9.4, houseInteriorCenter.z + 14, 10, 3.2, 0.8, 0xf1c98f);
+for (const [x,z,w,d] of [[300,286,34,0.8],[283,300,0.8,28],[317,300,0.8,28],[289,314,12,0.8],[311,314,12,0.8]]) addObstacle(x,z,w,d);
+addStoreLabel('YOUR HOME • PRESS E TO EXIT', 300, 7.4, 314.55, '#ffe27a');
+function saveFurniture() {
+    try { localStorage.setItem('blockTownFurniture', JSON.stringify(placedFurniture)); }
+    catch (error) { console.warn('Could not save furniture:', error); }
+}
+try {
+    const savedFurniture = JSON.parse(localStorage.getItem('blockTownFurniture') || '[]');
+    if (Array.isArray(savedFurniture)) placedFurniture = savedFurniture;
+} catch (error) { console.warn('Could not load furniture:', error); }
+function createFurnitureMesh(item, x, z) {
+    const group = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({color: item === 'table' ? 0x9b6337 : 0x8b5cf6, roughness:0.85});
+    const accent = new THREE.MeshStandardMaterial({color: item === 'lamp' ? 0x4de7ff : 0x5b3d8e, emissive:item === 'lamp' ? 0x19bde0 : 0x000000, emissiveIntensity:1.1});
+    if (item === 'sofa') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(5,1,2.2),wood); base.position.y=.8; group.add(base);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(5,2,0.5),wood); back.position.set(0,1.8,-.85); group.add(back);
+        for (const xx of [-1.8,1.8]) { const arm=new THREE.Mesh(new THREE.BoxGeometry(.6,1.5,2.2),accent); arm.position.set(xx,1.3,0); group.add(arm); }
+    } else if (item === 'lamp') {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,2.5,10),wood); stem.position.y=1.25; group.add(stem);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(.8,1,12),accent); shade.position.y=2.7; shade.rotation.x=Math.PI; group.add(shade);
+    } else {
+        const top = new THREE.Mesh(new THREE.BoxGeometry(3.5,.35,2.2),wood); top.position.y=1.7; group.add(top);
+        for (const xx of [-1.35,1.35]) for (const zz of [-.75,.75]) { const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,1.6,.25),wood); leg.position.set(xx,.8,zz); group.add(leg); }
+    }
+    group.position.set(x,0,z); group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}}); scene.add(group); return group;
+}
+function rebuildFurniture() {
+    for (const mesh of furnitureMeshes) scene.remove(mesh);
+    furnitureMeshes = placedFurniture.map(item => createFurnitureMesh(item.type, item.x, item.z));
+}
+rebuildFurniture();
+function renderFurnitureControls() {
+    const panel = document.getElementById('furniture-panel');
+    const list = document.getElementById('furniture-options');
+    if (!panel || !list) return;
+    panel.classList.toggle('open', insideHouse);
+    if (!insideHouse) return;
+    const owned = shopCatalog.filter(item => item.category === 'Furniture' && ownedShopItems.includes(item.id));
+    list.innerHTML = owned.length ? owned.map(item => `<button type="button" data-place-furniture="${item.id}">Place ${item.name}</button>`).join('') : '<p>Buy furniture at Stock_Store first, then come back here to place it.</p>';
+}
+function enterHouse() {
+    if (drivingTruck || shopOpen) return false;
+    const ownedPlots = [];
+    if (ownedShopItems.includes('starter_home')) ownedPlots.push({x:-130,z:0,depth:18});
+    if (ownedShopItems.includes('modern_home')) ownedPlots.push({x:130,z:0,depth:18});
+    if (ownedShopItems.includes('mansion')) ownedPlots.push({x:0,z:130,depth:22});
+    const near = [...houseEntrances, ...ownedPlots].find(h => Math.hypot(player.position.x-h.x, player.position.z-(h.z+h.depth/2+2)) < 7);
+    if (!near) return false;
+    nearbyHouseReturn = {x:near.x, z:near.z+near.depth/2+5};
+    insideHouse = true;
+    player.position.set(300,0,307);
+    renderFurnitureControls();
+    return true;
+}
+function exitHouse() {
+    insideHouse = false;
+    player.position.set(nearbyHouseReturn.x,0,nearbyHouseReturn.z);
+    renderFurnitureControls();
+}
+let nearbyHouseReturn = {x:0,z:20};
+function tryExitHouse() {
+    if (!insideHouse) return false;
+    nearbyHouseReturn = {x:nearbyHouseReturn.x,z:nearbyHouseReturn.z};
+    insideHouse = false;
+    player.position.set(nearbyHouseReturn.x,0,nearbyHouseReturn.z);
+    renderFurnitureControls();
+    return true;
+}
+function placeFurniture(id) {
+    if (!insideHouse || !ownedShopItems.includes(id)) return;
+    const type = id === 'sofa' ? 'sofa' : id === 'lamp' ? 'lamp' : id === 'table' ? 'table' : null;
+    if (!type) return;
+    const index = placedFurniture.length;
+    const positions = [[294,296],[306,296],[294,305],[306,305],[300,291],[300,307],[290,300],[310,300]];
+    const [x,z] = positions[index % positions.length];
+    placedFurniture.push({type,x,z});
+    furnitureMeshes.push(createFurnitureMesh(type,x,z));
+    saveFurniture();
+}
+const furnitureOptions = document.getElementById('furniture-options');
+if (furnitureOptions) furnitureOptions.addEventListener('click', event => {
+    const button = event.target.closest('[data-place-furniture]');
+    if (button) placeFurniture(button.dataset.placeFurniture);
+});
+
+// =====================================
 // TREES
 // =====================================
 
@@ -300,6 +406,8 @@ const player = createClassicAvatar(0x1769ff, 0x263b73, 0xffcc99);
 
 player.position.set(0, 0, 20);
 scene.add(player);
+// First-person view hides the local avatar body; multiplayer avatars remain visible.
+player.visible = false;
 
 // =====================================
 // CYBERTRUCK + RACE TRACK
@@ -508,13 +616,19 @@ function spawnPurchasedHouse(id) {
     const width = id === 'mansion' ? 24 : 18;
     const depth = id === 'mansion' ? 22 : 18;
     const height = id === 'mansion' ? 13 : 10;
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),new THREE.MeshStandardMaterial({color:colors[id],roughness:0.85}));
-    wall.position.y=height/2; wall.castShadow=true; wall.receiveShadow=true; group.add(wall);
+    const wallMat = new THREE.MeshStandardMaterial({color:colors[id],roughness:0.85});
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(1,height,depth),wallMat); sideWall.position.set(-width/2,height/2,0); group.add(sideWall);
+    const sideWall2 = sideWall.clone(); sideWall2.position.x=width/2; group.add(sideWall2);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(width,height,1),wallMat); backWall.position.set(0,height/2,-depth/2); group.add(backWall);
+    const frontL = new THREE.Mesh(new THREE.BoxGeometry(width/2-1.2,height,1),wallMat); frontL.position.set(-width/4-0.6,height/2,depth/2); group.add(frontL);
+    const frontR = frontL.clone(); frontR.position.x=width/4+0.6; group.add(frontR);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.4,height-4,1),wallMat); lintel.position.set(0,height-(height-4)/2,depth/2); group.add(lintel);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(width,0.3,depth),new THREE.MeshStandardMaterial({color:0xe8dfcf})); floor.position.y=0.05; group.add(floor);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(width*0.78,6,4),new THREE.MeshStandardMaterial({color:0x39445a}));
     roof.rotation.y=Math.PI/4; roof.position.y=height+2.5; group.add(roof);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(2.4,4,0.2),new THREE.MeshStandardMaterial({color:0x70452b})); door.position.set(0,2,depth/2+0.12); group.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.2,3.8,0.15),new THREE.MeshStandardMaterial({color:0x70452b})); door.position.set(0,1.9,depth/2+0.12); group.add(door);
     for (const side of [-1,1]) { const win=new THREE.Mesh(new THREE.BoxGeometry(3,2.5,0.2),new THREE.MeshStandardMaterial({color:0x9deaff,metalness:0.2,roughness:0.2})); win.position.set(side*width*0.28, height*0.62, depth/2+0.13); group.add(win); }
-    group.position.set(x,0,z); scene.add(group); addObstacle(x,z,width+1,depth+1);
+    group.position.set(x,0,z); scene.add(group); addObstacle(x-width/2,z,1,depth); addObstacle(x+width/2,z,1,depth); addObstacle(x,z-depth/2,width,1); addObstacle(x-width/4-0.6,z+depth/2,width/2-1.2,1); addObstacle(x+width/4+0.6,z+depth/2,width/2-1.2,1);
 }
 function applyOwnedShopItems() {
     for (const id of ownedShopItems) {
@@ -799,13 +913,17 @@ function updateMultiplayer() {
 // =====================================
 
 const keys = {};
+cameraYaw = player.rotation.y;
 
 window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     keys[key] = true;
+    if (["arrowup","arrowdown","arrowleft","arrowright","w","a","s","d"," "].includes(key)) event.preventDefault();
     if (key === "e" && !event.repeat) {
         if (shopOpen) closeShop();
+        else if (insideHouse) tryExitHouse();
         else if (!drivingTruck && isInsideStore()) openShop();
+        else if (!drivingTruck && enterHouse()) { /* entered a house */ }
         else toggleTruck();
     }
     if (key === "escape" && shopOpen) closeShop();
@@ -819,6 +937,20 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
     keys[event.key.toLowerCase()] = false;
+});
+
+// Click the game to capture the mouse and look around in first person.
+let cameraYaw = 0;
+let cameraPitch = 0;
+renderer.domElement.addEventListener("click", () => {
+    if (!shopOpen && document.pointerLockElement !== renderer.domElement && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
+});
+document.addEventListener("mousemove", event => {
+    if (document.pointerLockElement !== renderer.domElement || drivingTruck) return;
+    cameraYaw -= event.movementX * 0.0025;
+    cameraPitch -= event.movementY * 0.002;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch, -1.15, 1.15);
+    player.rotation.y = cameraYaw;
 });
 
 window.addEventListener("blur", () => {
@@ -929,20 +1061,22 @@ function movePlayer(delta) {
     const speed = 12;
     const movement = new THREE.Vector3();
 
-    if (keys["w"]) movement.z -= 1;
-    if (keys["s"]) movement.z += 1;
-    if (keys["a"]) movement.x -= 1;
-    if (keys["d"]) movement.x += 1;
+    if (keys["w"] || keys["arrowup"]) movement.z -= 1;
+    if (keys["s"] || keys["arrowdown"]) movement.z += 1;
+    if (keys["a"] || keys["arrowleft"]) movement.x -= 1;
+    if (keys["d"] || keys["arrowright"]) movement.x += 1;
 
-    // Add mobile joystick movement to keyboard movement.
+    // Move relative to the direction the first-person camera is facing.
     movement.x += joystickInput.x;
     movement.z += joystickInput.y;
 
     if (movement.length() > 0) {
         movement.normalize();
 
-        const moveX = movement.x * speed * delta;
-        const moveZ = movement.z * speed * delta;
+        const forwardX = Math.sin(cameraYaw), forwardZ = -Math.cos(cameraYaw);
+        const rightX = Math.cos(cameraYaw), rightZ = Math.sin(cameraYaw);
+        const moveX = (rightX * movement.x + forwardX * -movement.z) * speed * delta;
+        const moveZ = (rightZ * movement.x + forwardZ * -movement.z) * speed * delta;
         updateQuestProgress("walk", Math.hypot(moveX, moveZ));
 
         const nextX = player.position.x + moveX;
@@ -955,7 +1089,8 @@ function movePlayer(delta) {
             player.position.z = nextZ;
         }
 
-        player.rotation.y = Math.atan2(movement.x, movement.z);
+        // Keep avatar facing the first-person view direction.
+        player.rotation.y = cameraYaw;
     }
 
     player.position.x = THREE.MathUtils.clamp(player.position.x, -570, 570);
@@ -967,14 +1102,22 @@ function movePlayer(delta) {
 // =====================================
 
 function updateCamera() {
-    const target = drivingTruck ? cyberTruck : player;
-    const followDistance = drivingTruck ? 21 : 16;
-    const followHeight = drivingTruck ? 10 : 9;
-    const offset = new THREE.Vector3(0, followHeight, followDistance);
-    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), target.rotation.y);
-    const targetPosition = target.position.clone().add(offset);
-    camera.position.lerp(targetPosition, 0.12);
-    camera.lookAt(target.position.x, target.position.y + (drivingTruck ? 2.5 : 3), target.position.z);
+    if (drivingTruck) {
+        const target = cyberTruck;
+        const offset = new THREE.Vector3(0, 10, 21).applyAxisAngle(new THREE.Vector3(0,1,0), target.rotation.y);
+        camera.position.lerp(target.position.clone().add(offset), 0.12);
+        camera.lookAt(target.position.x, target.position.y + 2.5, target.position.z);
+        return;
+    }
+    // First-person eye position and view direction.
+    const eye = player.position.clone().add(new THREE.Vector3(0, 5.15, 0));
+    camera.position.copy(eye);
+    const direction = new THREE.Vector3(
+        Math.sin(cameraYaw) * Math.cos(cameraPitch),
+        Math.sin(cameraPitch),
+        -Math.cos(cameraYaw) * Math.cos(cameraPitch)
+    );
+    camera.lookAt(eye.clone().add(direction));
 }
 
 // =====================================
@@ -994,8 +1137,8 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-camera.position.set(0, 10, 35);
-camera.lookAt(player.position);
+camera.position.set(0, 5.15, 20);
+camera.lookAt(0, 5.15, 19);
 animate();
 
 // =====================================
