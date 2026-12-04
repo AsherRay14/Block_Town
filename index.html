@@ -19,7 +19,7 @@
     <div id="game-ui">
         <h1>block_town</h1>
         <div id="money">💰 0 BoBucks</div>
-        <div id="instructions">WASD = Move · E = Enter/exit truck · R = Start race</div>
+        <div id="instructions">WASD = Move · E = Shop / Enter truck · R = Start race</div>
         <div id="race-status">Find the Cybertruck near the town center. Press E to drive.</div>
         <div id="online-status">Connecting...</div>
         <section id="quests-panel" aria-label="Quests">
@@ -29,6 +29,24 @@
         </section>
     </div>
 
+
+    <section id="shop-panel" aria-label="Stock Store shop">
+        <div class="shop-window">
+            <header class="shop-header">
+                <div><h2>🏬 Stock_Store</h2><p>Accessories, furniture &amp; houses</p></div>
+                <button id="shop-close" type="button" aria-label="Close store">✕</button>
+            </header>
+            <div class="shop-balance" id="shop-balance">💰 0 BoBucks</div>
+            <nav class="shop-categories" aria-label="Shop categories">
+                <button type="button" data-shop-category="Accessories" class="active">🧢 Accessories</button>
+                <button type="button" data-shop-category="Furniture">🛋️ Furniture</button>
+                <button type="button" data-shop-category="Houses">🏠 Houses</button>
+            </nav>
+            <div id="shop-items"></div>
+            <p id="shop-message" role="status">Welcome to Stock_Store!</p>
+            <small class="shop-footnote">Walk inside the store and press E to shop. Press E or Esc to close.</small>
+        </div>
+    </section>
 
     <!-- Mobile movement joystick -->
     <div id="mobile-joystick" aria-label="Movement joystick">
